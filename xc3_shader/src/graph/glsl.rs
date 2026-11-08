@@ -331,9 +331,6 @@ impl Graph {
     }
 
     pub fn write_expr_glsl(&self, output: &mut String, input: usize) {
-        // TODO: Add parentheses for nested expressions.
-        // TODO: write the strings instead for faster performance?
-        // write ( write inner write )?
         match &self.exprs[input] {
             Expr::Node {
                 node_index,
@@ -378,11 +375,11 @@ impl Graph {
             Expr::Unary(op, a) => self.write_unary_glsl(output, *op, *a),
             Expr::Binary(op, a, b) => self.write_binary_glsl(output, *op, *a, *b),
             Expr::Ternary(a, b, c) => {
-                self.write_expr_glsl(output, *a);
+                self.write_expr_parentheses_glsl(output, *a);
                 write!(output, " ? ").unwrap();
-                self.write_expr_glsl(output, *b);
+                self.write_expr_parentheses_glsl(output, *b);
                 write!(output, " : ").unwrap();
-                self.write_expr_glsl(output, *c);
+                self.write_expr_parentheses_glsl(output, *c);
             }
             Expr::Func {
                 name,
@@ -403,19 +400,29 @@ impl Graph {
         }
     }
 
+    fn write_expr_parentheses_glsl(&self, output: &mut String, input: usize) {
+        if needs_parentheses(&self.exprs[input]) {
+            write!(output, "(").unwrap();
+            self.write_expr_glsl(output, input);
+            write!(output, ")").unwrap();
+        } else {
+            self.write_expr_glsl(output, input);
+        }
+    }
+
     fn write_unary_glsl(&self, output: &mut String, op: UnaryOp, a: usize) {
         match op {
             UnaryOp::Negate => {
                 write!(output, "-").unwrap();
-                self.write_expr_glsl(output, a);
+                self.write_expr_parentheses_glsl(output, a);
             }
             UnaryOp::Not => {
                 write!(output, "!").unwrap();
-                self.write_expr_glsl(output, a);
+                self.write_expr_parentheses_glsl(output, a);
             }
             UnaryOp::Complement => {
                 write!(output, "~").unwrap();
-                self.write_expr_glsl(output, a);
+                self.write_expr_parentheses_glsl(output, a);
             }
         }
     }
@@ -440,9 +447,25 @@ impl Graph {
             BinaryOp::Or => "||",
             BinaryOp::And => "&&",
         };
-        self.write_expr_glsl(output, a);
+        self.write_expr_parentheses_glsl(output, a);
         write!(output, " {op} ").unwrap();
-        self.write_expr_glsl(output, b);
+        self.write_expr_parentheses_glsl(output, b);
+    }
+}
+
+fn needs_parentheses(expr: &Expr) -> bool {
+    match expr {
+        Expr::Node { .. } => false,
+        Expr::Float(_) => false,
+        Expr::Int(_) => false,
+        Expr::Uint(_) => false,
+        Expr::Bool(_) => false,
+        Expr::Parameter { .. } => false,
+        Expr::Global { .. } => false,
+        Expr::Unary(_, _) => false,
+        Expr::Binary(_, _, _) => true,
+        Expr::Ternary(_, _, _) => true,
+        Expr::Func { .. } => false,
     }
 }
 
@@ -1471,8 +1494,8 @@ mod tests {
         assert_eq!(
             indoc! {"
                 a = 1.0;
-                a = a < 0.0 ? 2.0 : a;
-                b = a < 0.0 ? a : b;
+                a = (a < 0.0) ? 2.0 : a;
+                b = (a < 0.0) ? a : b;
             "},
             graph.to_glsl()
         );

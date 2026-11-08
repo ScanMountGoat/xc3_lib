@@ -643,7 +643,7 @@ static CALC_NORMAL_MAP_W_INTENSITY: LazyLock<Graph> = LazyLock::new(|| {
         result_y = normalize_bitangent * result_y;
         result = fma(intensity, result_y, result);
     "};
-    Graph::parse_glsl_query(&query).unwrap().simplify()
+    Graph::parse_glsl_query(query).unwrap().simplify()
 });
 
 pub fn op_calc_normal_map_intensity<'a>(
@@ -698,7 +698,7 @@ static VAL_INF_XCX: LazyLock<Graph> = LazyLock::new(|| {
         // normalize_normal = normal * inverse_length_normal;
         result = fma(normalize_val_inf, neg_dot_val_inf_normal_intensity, normal);
     "};
-    Graph::parse_glsl_query(&query).unwrap().simplify()
+    Graph::parse_glsl_query(query).unwrap().simplify()
 });
 
 pub fn op_val_inf<'a>(graph: &'a Graph, expr: &'a Expr) -> Option<(Operation, Vec<&'a Expr>)> {
@@ -739,7 +739,7 @@ static CALC_NORMAL_MAP: LazyLock<Graph> = LazyLock::new(|| {
         normalize_bitangent = bitangent * inverse_length_bitangent;
         result = fma(result_y, normalize_bitangent, result);
     "};
-    Graph::parse_glsl_query(&query).unwrap().simplify()
+    Graph::parse_glsl_query(query).unwrap().simplify()
 });
 
 pub fn op_calc_normal_map<'a>(

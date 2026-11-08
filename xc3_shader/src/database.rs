@@ -75,23 +75,22 @@ pub fn shader_from_glsl(
 
             // TODO: Skip o3.xyw (depth) and o4.xyz (velocity)
             // TODO: skip using queries or use separate CLI command?
-            let value;
-            if i == 2 && (c == 'x' || c == 'y') {
+            let value = if i == 2 && (c == 'x' || c == 'y') {
                 // The normals use XY for output index 2 for all games.
-                value = normal_output_expr(&graph, node_index, &mut exprs);
+                normal_output_expr(&graph, node_index, &mut exprs)
             } else if i == 2 && c == 'z' && version == GameVersion::Xcx {
                 // XCX and XCX DE only have 2 components for this G-Buffer texture.
-                value = None
+                None
             } else if i == 2 && c == 'w' {
                 // o2.w is n.z * 1000 + 0.5 for XC1 DE, XC2, and XC3.
                 // This can be easily handled by consuming applications.
                 // XCX and XCX DE only have 2 components.
-                value = None;
+                None
             } else {
                 // Xenoblade X DE uses different outputs than other games.
                 // Detect color or params to handle different outputs and channels.
                 // TODO: Detect if o2.x before remapping is used here?
-                value = color_or_param_output_expr(&graph, node_index, &mut exprs);
+                color_or_param_output_expr(&graph, node_index, &mut exprs)
             };
 
             if let Some(value) = value {

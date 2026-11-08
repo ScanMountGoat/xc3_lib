@@ -721,6 +721,25 @@ mod tests {
     }
 
     #[test]
+    fn simplify_exprs_parentheses() {
+        let glsl = indoc! {"
+            void main() {       
+                g = 3.0 + h;
+                d = fma(i, 2.0, 3.0);
+                c = e ? f : g;
+                b = c + d;
+                result = a + b;
+            }
+        "};
+        let graph = Graph::parse_glsl(glsl).unwrap();
+
+        assert_eq!(
+            "result = a + ((e ? f : (3.0 + h)) + fma(i, 2.0, 3.0));\n",
+            graph.simplify().to_glsl()
+        );
+    }
+
+    #[test]
     fn simplify_latte_inverse_sqrt() {
         let glsl = indoc! {"
             void main() {       
