@@ -82,7 +82,7 @@ pub struct ShaderDatabaseIndexed {
 }
 
 #[binrw]
-#[derive(Debug, PartialEq, Clone)]
+#[derive(Debug, PartialEq, Eq, Clone)]
 struct ShaderProgramIndexed {
     // There are very few unique dependencies across all shaders in a game dump.
     // Normalize the data to greatly reduce the size file size.
@@ -96,6 +96,15 @@ struct ShaderProgramIndexed {
     #[br(parse_with = parse_vec)]
     #[bw(write_with = write_vec)]
     output_dependencies_xyz: Vec<(VarInt, VarInt)>,
+
+    // Store the used global indices to reduce recursion later.
+    #[br(parse_with = parse_vec)]
+    #[bw(write_with = write_vec)]
+    expr_indices: Vec<VarInt>,
+
+    #[br(parse_with = parse_vec)]
+    #[bw(write_with = write_vec)]
+    expr_xyz_indices: Vec<VarInt>,
 }
 
 #[derive(Debug, PartialEq, Eq, Hash, Clone, BinRead, BinWrite)]
@@ -349,6 +358,7 @@ impl ShaderDatabaseIndexed {
     pub fn from_programs(programs: BTreeMap<ProgramHash, ShaderProgram>) -> Self {
         let mut database = Self::default();
 
+        // TODO: how many of these are unique?
         for (hash, p) in programs.into_iter() {
             let program = database.program_indexed(p);
             database.programs.insert(hash.0, program);
@@ -413,6 +423,8 @@ impl ShaderDatabaseIndexed {
                     (output_index, expr_xyz_indices[value])
                 })
                 .collect(),
+            expr_indices: expr_indices.values().copied().collect(),
+            expr_xyz_indices: expr_xyz_indices.values().copied().collect(),
         }
     }
 
@@ -562,32 +574,32 @@ impl ShaderDatabaseIndexed {
         let mut exprs_xyz = IndexSet::default();
         let mut expr_xyz_to_index = IndexMap::default();
 
+        // Iterate over the exprs to build the cache and limit recursion.
+        // This assumes exprs appear after the exprs they depend on.
+        for i in &p.expr_indices {
+            self.output_expr_from_indexed(i.0, &mut exprs, &mut expr_to_index);
+        }
+        for i in &p.expr_xyz_indices {
+            self.output_expr_xyz_from_indexed(
+                i.0,
+                &mut exprs_xyz,
+                &mut expr_xyz_to_index,
+                &mut exprs,
+                &mut expr_to_index,
+            );
+        }
+
+        // Use a reference to look up by key and not by index.
         let output_dependencies = p
             .output_dependencies
             .iter()
-            .map(|(output, value)| {
-                (
-                    self.outputs[output.0].clone(),
-                    self.output_expr_from_indexed(value.0, &mut exprs, &mut expr_to_index),
-                )
-            })
+            .map(|(output, value)| (self.outputs[output.0].clone(), expr_to_index[&value.0]))
             .collect();
 
         let output_dependencies_xyz = p
             .output_dependencies_xyz
             .iter()
-            .map(|(output, value)| {
-                (
-                    self.outputs[output.0].clone(),
-                    self.output_expr_xyz_from_indexed(
-                        value.0,
-                        &mut exprs_xyz,
-                        &mut expr_xyz_to_index,
-                        &mut exprs,
-                        &mut expr_to_index,
-                    ),
-                )
-            })
+            .map(|(output, value)| (self.outputs[output.0].clone(), expr_xyz_to_index[&value.0]))
             .collect();
 
         ShaderProgram {
@@ -596,10 +608,7 @@ impl ShaderDatabaseIndexed {
                 .outline_width
                 .0
                 .map(|i| self.value_from_indexed(&self.values[i], &mut exprs, &mut expr_to_index)),
-            discard_condition: p
-                .discard_condition
-                .0
-                .map(|i| self.output_expr_from_indexed(i, &mut exprs, &mut expr_to_index)),
+            discard_condition: p.discard_condition.0.map(|i| expr_to_index[&i]),
             exprs: exprs.into_iter().collect(),
             output_dependencies_xyz,
             exprs_xyz: exprs_xyz.into_iter().collect(),
