@@ -795,6 +795,7 @@ fn create_material_animations(anims: &xc3_lib::mxmd::MaterialAnimations) -> Mate
                                 // TODO: should keys be empty or none if not used?
                                 let start_index = u32::from(t.flags.key_start_index()) as usize;
                                 MaterialAnimTrack {
+                                    flags: t.flags,
                                     track_type: t.track_type,
                                     work_value_index: t.work_value_index as usize,
                                     keys: anims
@@ -807,6 +808,7 @@ fn create_material_animations(anims: &xc3_lib::mxmd::MaterialAnimations) -> Mate
                                                     in_tangent: k.in_tangent,
                                                     value: k.value,
                                                     frame: k.frame as usize,
+                                                    flags: k.flags,
                                                 })
                                                 .collect()
                                         })
@@ -816,6 +818,7 @@ fn create_material_animations(anims: &xc3_lib::mxmd::MaterialAnimations) -> Mate
                                 }
                             })
                             .collect(),
+                        work_value_index: e.work_value_index as usize,
                     })
                     .collect(),
             })

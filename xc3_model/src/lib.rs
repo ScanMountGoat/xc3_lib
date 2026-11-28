@@ -57,7 +57,10 @@ pub use sampler::{AddressMode, FilterMode, Sampler};
 pub use skeleton::{Bone, Skeleton};
 pub use texture::{ExtractedTextures, ImageFormat, ImageTexture, ViewDimension};
 pub use transform::Transform;
-pub use xc3_lib::mxmd::{MaterialAnimTrackType, MeshRenderFlags2, MeshRenderPass};
+pub use xc3_lib::mxmd::{
+    MaterialAnimKeyFlags, MaterialAnimTrackFlags, MaterialAnimTrackType, MeshRenderFlags2,
+    MeshRenderPass,
+};
 
 #[cfg(feature = "gltf")]
 pub mod gltf;
@@ -240,12 +243,14 @@ pub struct MaterialAnimGroup {
 #[derive(Debug, PartialEq, Clone)]
 pub struct MaterialAnimEntry {
     pub tracks: Vec<MaterialAnimTrack>,
+    pub work_value_index: usize,
 }
 
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 #[derive(Debug, PartialEq, Clone)]
 pub struct MaterialAnimTrack {
     // TODO: flags
+    pub flags: MaterialAnimTrackFlags,
     pub track_type: MaterialAnimTrackType,
     pub work_value_index: usize,
     pub keys: Vec<MaterialAnimKey>,
@@ -260,7 +265,7 @@ pub struct MaterialAnimKey {
     pub in_tangent: f32,
     pub value: f32,
     pub frame: usize, // TODO: frame index?
-                      // TODO: flags
+    pub flags: MaterialAnimKeyFlags,
 }
 
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]

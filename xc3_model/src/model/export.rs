@@ -269,7 +269,7 @@ impl ModelRoot {
 
         self.apply_materials_v112(&mut new_mxmd);
 
-        // TODO: material animations
+        new_mxmd.material_animations = self.material_animations();
 
         new_mxmd.models.min_xyz = new_mxmd
             .models
@@ -293,6 +293,67 @@ impl ModelRoot {
             mxmd: new_mxmd,
             vertex: new_vertex,
             textures,
+        })
+    }
+
+    fn material_animations(&self) -> Option<xc3_lib::mxmd::MaterialAnimations> {
+        self.models.material_animations.as_ref().map(|animations| {
+            // Assume that child entries appear in order in each list.
+            let mut groups = Vec::new();
+            let mut entries = Vec::new();
+            let mut tracks = Vec::new();
+            let mut keys = Vec::new();
+
+            for group in &animations.groups {
+                let entry_start_index = entries.len();
+
+                for entry in &group.entries {
+                    let track_start_index = tracks.len();
+
+                    for track in &entry.tracks {
+                        for key in &track.keys {
+                            keys.push(xc3_lib::mxmd::MaterialAnimKey {
+                                out_tangent: key.out_tangent,
+                                in_tangent: key.in_tangent,
+                                value: key.value,
+                                frame: key.frame as u16,
+                                flags: key.flags,
+                            });
+                        }
+                        // TODO: the key count can be non zero even if the key list is empty?
+                        tracks.push(xc3_lib::mxmd::MaterialAnimTrack {
+                            flags: track.flags,
+                            key_count: track.keys.len() as u32,
+                            track_type: track.track_type,
+                            work_value_index: track.work_value_index as u16,
+                            frame_start: track.frame_start as u16,
+                            frame_end: track.frame_end as u16,
+                        });
+                    }
+
+                    entries.push(xc3_lib::mxmd::MaterialAnimEntry {
+                        unk1: 0,
+                        track_start_index: track_start_index as u16,
+                        track_count: entry.tracks.len() as u16,
+                        work_value_index: entry.work_value_index as u16,
+                        unk5: 0,
+                    });
+                }
+
+                groups.push(xc3_lib::mxmd::MaterialAnimGroup {
+                    entry_start_index: entry_start_index as u16,
+                    entry_count: group.entries.len() as u16,
+                });
+            }
+
+            xc3_lib::mxmd::MaterialAnimations {
+                groups,
+                entries,
+                tracks,
+                keys,
+                unk: [0; 2],
+                unk1: Vec::new(), // TODO: how to initialize this?
+            }
         })
     }
 
@@ -663,7 +724,7 @@ impl ModelRoot {
 
         self.apply_materials_v40(&mut new_mxmd);
 
-        // TODO: material animations
+        new_mxmd.material_animations = self.material_animations();
 
         new_mxmd.models.models = self
             .models

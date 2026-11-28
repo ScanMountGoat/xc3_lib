@@ -715,7 +715,7 @@ pub struct Material {
     #[xc3(offset(u32))]
     pub alt_textures: Option<Vec<Texture>>,
 
-    pub m_unks2: u16,
+    pub m_unks2: u16, // TODO: non zero for some fur shell materials?
 
     // TODO: can this also index into alt_textures?
     /// Index into [alpha_test_textures](struct.Materials.html#structfield.alpha_test_textures).
@@ -748,6 +748,7 @@ pub struct MaterialFlags {
     pub unk8: bool,
     pub unk9: bool,
     // TODO: Extra draw calls for fur rendering?
+    // TODO: temporary render target?
     pub fur: bool,
     pub unk11: u17,
     // TODO: Actually draw the instanced shells?

@@ -1568,7 +1568,9 @@ fn check_wimdo_v40_export(
     if files.mxmd.models.models != mxmd.models.models {
         println!("Model list not 1:1 for {path:?}");
     }
-
+    if files.mxmd.material_animations != mxmd.material_animations {
+        println!("Material animations not 1:1 for {path:?}");
+    }
     if files.mxmd.materials.materials != mxmd.materials.materials {
         println!("Materials not 1:1 for {path:?}");
     }
@@ -1589,7 +1591,9 @@ fn check_wimdo_v112_export(
     } else if &files.vertex != vertex {
         println!("VertexData not 1:1 for {path:?}");
     }
-
+    if files.mxmd.material_animations != mxmd.material_animations {
+        println!("Material animations not 1:1 for {path:?}");
+    }
     // TODO: How many of these fields should be preserved?
     if files.mxmd.models.alpha_table != mxmd.models.alpha_table {
         println!("Alpha table not 1:1 for {path:?}");
