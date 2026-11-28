@@ -58,15 +58,15 @@ impl AssignmentVisitor {
 
         // Convert vector swizzles to scalar operations to simplify analysis code.
         for input in inputs {
+            let channel = channels.next();
+
             let input = if let Some(condition) = if_condition_expr {
                 // Convert conditional assignment to a ternary.
                 let new_value = self.exprs.insert_full(input).0;
 
-                let previous_value = last_assignment_expr(
-                    &self.last_assignment_index,
-                    output_name.clone(),
-                    output_channels.chars().next(),
-                );
+                let previous_value =
+                    last_assignment_expr(&self.last_assignment_index, output_name.clone(), channel);
+
                 let previous_value = self.exprs.insert_full(previous_value).0;
 
                 // If the if condition is true, use the new value.
@@ -75,7 +75,7 @@ impl AssignmentVisitor {
                 input
             };
 
-            self.add_assignment_inner(output_name.clone(), channels.next(), input);
+            self.add_assignment_inner(output_name.clone(), channel, input);
         }
     }
 

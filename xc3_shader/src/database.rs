@@ -114,6 +114,14 @@ pub fn shader_from_glsl(
         }
     }
 
+    for e in &exprs {
+        if let OutputExpr::Value(crate::expr::Value::Attribute(a)) = e {
+            if a.name.starts_with("temp") {
+                error!("Unexpected temp var {}", a.name);
+            }
+        }
+    }
+
     // Don't infer ambient occlusion for shaders with only a color output.
     if version == GameVersion::Xcx && frag_attributes.output_locations.len() > 1 {
         insert_xcx_de_inferred_ambient_occlusion(&mut output_dependencies, &exprs);
