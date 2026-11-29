@@ -574,17 +574,17 @@ impl ShaderDatabaseIndexed {
         let mut exprs_xyz = IndexSet::default();
         let mut expr_xyz_to_index = IndexMap::default();
 
-        // Iterate over the exprs to build the cache and limit recursion.
+        // Iterate over the exprs to build the cache and avoid recursion.
         // This assumes exprs appear after the exprs they depend on.
         for i in &p.expr_indices {
             self.output_expr_from_indexed(i.0, &mut exprs, &mut expr_to_index);
         }
+        // Any scalar exprs needed for indices or texture coordinates were cached above.
         for i in &p.expr_xyz_indices {
             self.output_expr_xyz_from_indexed(
                 i.0,
                 &mut exprs_xyz,
                 &mut expr_xyz_to_index,
-                &mut exprs,
                 &mut expr_to_index,
             );
         }
@@ -607,7 +607,7 @@ impl ShaderDatabaseIndexed {
             outline_width: p
                 .outline_width
                 .0
-                .map(|i| self.value_from_indexed(&self.values[i], &mut exprs, &mut expr_to_index)),
+                .map(|i| self.value_from_indexed(&self.values[i], &mut expr_to_index)),
             discard_condition: p.discard_condition.0.map(|i| expr_to_index[&i]),
             exprs: exprs.into_iter().collect(),
             output_dependencies_xyz,
@@ -625,17 +625,12 @@ impl ShaderDatabaseIndexed {
             Some(i) => *i,
             None => {
                 let expr = match &self.output_exprs[value] {
-                    OutputExprIndexed::Value(v) => OutputExpr::Value(self.value_from_indexed(
-                        &self.values[v.0],
-                        exprs,
-                        expr_to_index,
-                    )),
+                    OutputExprIndexed::Value(v) => {
+                        OutputExpr::Value(self.value_from_indexed(&self.values[v.0], expr_to_index))
+                    }
                     OutputExprIndexed::Func { op, args } => OutputExpr::Func {
                         op: *op,
-                        args: args
-                            .iter()
-                            .map(|a| self.output_expr_from_indexed(a.0, exprs, expr_to_index))
-                            .collect(),
+                        args: args.iter().map(|a| expr_to_index[&a.0]).collect(),
                     },
                 };
                 let index = exprs.insert_full(expr).0;
@@ -648,7 +643,6 @@ impl ShaderDatabaseIndexed {
     fn value_from_indexed(
         &self,
         v: &ValueIndexed,
-        exprs: &mut IndexSet<OutputExpr>,
         expr_to_index: &mut IndexMap<usize, usize>,
     ) -> Value {
         match v {
@@ -657,7 +651,7 @@ impl ShaderDatabaseIndexed {
             ValueIndexed::Float(f) => Value::Float(*f),
             ValueIndexed::Bool(b) => Value::Bool(*b != 0),
             ValueIndexed::Parameter(p) => {
-                Value::Parameter(self.parameter_from_indexed(p, exprs, expr_to_index))
+                Value::Parameter(self.parameter_from_indexed(p, expr_to_index))
             }
             ValueIndexed::Texture(t) => Value::Texture(Texture {
                 name: self.texture_names[t.name.0].clone(),
@@ -665,7 +659,7 @@ impl ShaderDatabaseIndexed {
                 texcoords: t
                     .texcoords
                     .iter()
-                    .map(|coord| self.output_expr_from_indexed(coord.0, exprs, expr_to_index))
+                    .map(|coord| expr_to_index[&coord.0])
                     .collect(),
             }),
             ValueIndexed::Attribute(a) => Value::Attribute(Attribute {
@@ -708,20 +702,13 @@ impl ShaderDatabaseIndexed {
     fn parameter_from_indexed(
         &self,
         p: &ParameterIndexed,
-        exprs: &mut IndexSet<OutputExpr>,
         expr_to_index: &mut IndexMap<usize, usize>,
     ) -> Parameter {
         Parameter {
             name: self.buffer_names[p.name.0].clone(),
             field: self.buffer_field_names[p.field.0].clone(),
-            index: p
-                .index
-                .0
-                .map(|i| self.output_expr_from_indexed(i, exprs, expr_to_index)),
-            index2: p
-                .index2
-                .0
-                .map(|i| self.output_expr_from_indexed(i, exprs, expr_to_index)),
+            index: p.index.0.map(|i| expr_to_index[&i]),
+            index2: p.index2.0.map(|i| expr_to_index[&i]),
             channel: p.channel.into(),
         }
     }
@@ -752,7 +739,6 @@ impl ShaderDatabaseIndexed {
         value: usize,
         exprs_xyz: &mut IndexSet<OutputExprXyz>,
         expr_xyz_to_index: &mut IndexMap<usize, usize>,
-        exprs: &mut IndexSet<OutputExpr>,
         expr_to_index: &mut IndexMap<usize, usize>,
     ) -> usize {
         match expr_xyz_to_index.get(&value) {
@@ -760,22 +746,11 @@ impl ShaderDatabaseIndexed {
             None => {
                 let expr = match &self.output_exprs_xyz[value] {
                     OutputExprXyzIndexed::Value(v) => OutputExprXyz::Value(
-                        self.value_xyz_from_indexed(&self.values_xyz[v.0], exprs, expr_to_index),
+                        self.value_xyz_from_indexed(&self.values_xyz[v.0], expr_to_index),
                     ),
                     OutputExprXyzIndexed::Func { op, args, channel } => OutputExprXyz::Func {
                         op: *op,
-                        args: args
-                            .iter()
-                            .map(|a| {
-                                self.output_expr_xyz_from_indexed(
-                                    a.0,
-                                    exprs_xyz,
-                                    expr_xyz_to_index,
-                                    exprs,
-                                    expr_to_index,
-                                )
-                            })
-                            .collect(),
+                        args: args.iter().map(|a| expr_xyz_to_index[&a.0]).collect(),
                         channel: (*channel).into(),
                     },
                 };
@@ -789,21 +764,18 @@ impl ShaderDatabaseIndexed {
     fn value_xyz_from_indexed(
         &self,
         v: &ValueXyzIndexed,
-        exprs: &mut IndexSet<OutputExpr>,
         expr_to_index: &mut IndexMap<usize, usize>,
     ) -> ValueXyz {
         match v {
             ValueXyzIndexed::Float(f) => ValueXyz::Float(*f),
-            ValueXyzIndexed::Parameter(p) => {
-                self.parameter_xyz_from_indexed(p, exprs, expr_to_index)
-            }
+            ValueXyzIndexed::Parameter(p) => self.parameter_xyz_from_indexed(p, expr_to_index),
             ValueXyzIndexed::Texture(t) => ValueXyz::Texture(TextureXyz {
                 name: self.texture_names[t.name.0].clone(),
                 channel: t.channel.into(),
                 texcoords: t
                     .texcoords
                     .iter()
-                    .map(|coord| self.output_expr_from_indexed(coord.0, exprs, expr_to_index))
+                    .map(|coord| expr_to_index[&coord.0])
                     .collect(),
             }),
             ValueXyzIndexed::Attribute(a) => ValueXyz::Attribute(AttributeXyz {
@@ -816,20 +788,13 @@ impl ShaderDatabaseIndexed {
     fn parameter_xyz_from_indexed(
         &self,
         p: &ParameterXyzIndexed,
-        exprs: &mut IndexSet<OutputExpr>,
         expr_to_index: &mut IndexMap<usize, usize>,
     ) -> ValueXyz {
         ValueXyz::Parameter(ParameterXyz {
             name: self.buffer_names[p.name.0].clone(),
             field: self.buffer_field_names[p.field.0].clone(),
-            index: p
-                .index
-                .0
-                .map(|i| self.output_expr_from_indexed(i, exprs, expr_to_index)),
-            index2: p
-                .index2
-                .0
-                .map(|i| self.output_expr_from_indexed(i, exprs, expr_to_index)),
+            index: p.index.0.map(|i| expr_to_index[&i]),
+            index2: p.index2.0.map(|i| expr_to_index[&i]),
             channel: p.channel.into(),
         })
     }
