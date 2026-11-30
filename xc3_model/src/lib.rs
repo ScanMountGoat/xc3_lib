@@ -648,3 +648,33 @@ fn get_bytes(bytes: &[u8], offset: u32, size: Option<u32>) -> std::io::Result<&[
         }),
     }
 }
+
+// Use a wrapper type that hashes and compares raw bits.
+// This avoids floating point comparisons and CPU features
+// like flush-to-zero (FTZ) and denormals-are-zero (DAZ).
+// OrderedFloat<f32> stores the actual float and doesn't avoid these issues.
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+#[derive(Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Clone, Copy)]
+pub struct F32Bits(u32);
+
+impl F32Bits {
+    pub fn to_bits(&self) -> u32 {
+        self.0
+    }
+
+    pub fn to_float(&self) -> f32 {
+        f32::from_bits(self.0)
+    }
+}
+
+impl From<f32> for F32Bits {
+    fn from(value: f32) -> Self {
+        Self(value.to_bits())
+    }
+}
+
+impl From<F32Bits> for f32 {
+    fn from(value: F32Bits) -> Self {
+        value.to_float()
+    }
+}

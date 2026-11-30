@@ -526,8 +526,8 @@ fn write_value(
             }
         }
         Value::Float(f) => {
-            if f.is_finite() {
-                write!(wgsl, "{f:?}").unwrap()
+            if f.to_float().is_finite() {
+                write!(wgsl, "{:?}", f.to_float()).unwrap()
             } else {
                 error!("Unsupported float literal {f:?}");
                 return None;
@@ -783,8 +783,15 @@ fn write_value_xyz(
             }
         }
         ValueXyz::Float(f) => {
-            if f.iter().all(|f| f.is_finite()) {
-                write!(wgsl, "vec3({:?}, {:?}, {:?})", f[0], f[1], f[2]).unwrap();
+            if f.iter().all(|f| f.to_float().is_finite()) {
+                write!(
+                    wgsl,
+                    "vec3({:?}, {:?}, {:?})",
+                    f[0].to_float(),
+                    f[1].to_float(),
+                    f[2].to_float()
+                )
+                .unwrap();
                 Some(())
             } else {
                 error!("Unsupported float literals {f:?}");

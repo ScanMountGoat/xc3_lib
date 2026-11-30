@@ -1,25 +1,26 @@
 use std::{
     collections::BTreeMap,
+    hash::BuildHasherDefault,
     io::{Cursor, Read, Seek, Write},
     path::Path,
 };
 
 use binrw::{BinRead, BinResult, BinWrite, BinWriterExt, NullString, binrw};
-use ordered_float::OrderedFloat;
 use smol_str::{SmolStr, ToSmolStr};
+use tracing::error;
 use varint_rs::{VarintReader, VarintWriter};
 
-use crate::shader_database::{
-    AttributeXyz, OperationXyz, OutputExprXyz, ParameterXyz, TextureXyz, ValueXyz,
-};
-
-use super::{
-    Attribute, Operation, OutputExpr, Parameter, ProgramHash, ShaderProgram, Texture, Value,
+use crate::{
+    F32Bits,
+    shader_database::{
+        Attribute, AttributeXyz, Operation, OperationXyz, OutputExpr, OutputExprXyz, Parameter,
+        ParameterXyz, ProgramHash, ShaderProgram, Texture, TextureXyz, Value, ValueXyz,
+    },
 };
 
 // Faster than the default hash implementation.
-type IndexSet<T> = indexmap::IndexSet<T, ahash::RandomState>;
-type IndexMap<K, V> = indexmap::IndexMap<K, V, ahash::RandomState>;
+type IndexSet<T> = indexmap::IndexSet<T, BuildHasherDefault<ahash::AHasher>>;
+type IndexMap<K, V> = indexmap::IndexMap<K, V, BuildHasherDefault<ahash::AHasher>>;
 
 // File version numbers should be updated with each release.
 const VERSION: u32 = 7;
@@ -157,7 +158,7 @@ impl From<Option<char>> for Channel {
             None => Self::None,
             _ => {
                 // TODO: Why does this happen for xcx de?
-                println!("unable to convert {value:?} to channel");
+                error!("unable to convert {value:?} to channel");
                 Self::None
             }
         }
@@ -170,7 +171,7 @@ enum ValueIndexed {
     Float(
         #[br(map(|f: f32| f.into()))]
         #[bw(map(|f| f.0))]
-        OrderedFloat<f32>,
+        F32Bits,
     ),
 
     #[brw(magic(1u8))]
@@ -244,7 +245,7 @@ enum ValueXyzIndexed {
     Float(
         #[br(map(|f: [f32; 3]| f.map(Into::into)))]
         #[bw(map(|f| f.map(|f| f.0)))]
-        [OrderedFloat<f32>; 3],
+        [F32Bits; 3],
     ),
 
     #[brw(magic(1u8))]
@@ -896,7 +897,10 @@ where
     let mut values = IndexSet::default();
     for _ in 0..count {
         let value = T::read_options(reader, endian, ())?;
-        values.insert(value);
+        if !values.insert(value) {
+            // A collision would invalidate the indices.
+            error!("Collision for set key");
+        }
     }
     Ok(values)
 }
@@ -947,7 +951,9 @@ where
     let mut map = BTreeMap::new();
     for _ in 0..count {
         let (key, value) = <(u32, T)>::read_options(reader, endian, ())?;
-        map.insert(key, value);
+        if map.insert(key, value).is_some() {
+            error!("Collision for map key {key}");
+        }
     }
     Ok(map)
 }

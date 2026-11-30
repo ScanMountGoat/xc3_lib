@@ -398,7 +398,7 @@ fn output_assignments(
 
 fn value_channel_assignment(assignment: Option<&Value>) -> Option<f32> {
     if let Some(Value::Float(f)) = assignment {
-        Some(f.0)
+        Some(f.to_float())
     } else {
         None
     }

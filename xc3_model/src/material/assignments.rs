@@ -37,7 +37,7 @@ impl OutputAssignments {
     pub fn mat_id(&self) -> Option<u32> {
         if let OutputExpr::Value(Value::Float(v)) = self.exprs.get(self.output_assignments[1].w?)? {
             // TODO: Why is this sometimes 7?
-            Some((v.0 * 255.0 + 0.1) as u32 & 0x7)
+            Some((v.to_float() * 255.0 + 0.1) as u32 & 0x7)
         } else {
             None
         }

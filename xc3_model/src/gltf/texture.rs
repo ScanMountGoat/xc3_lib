@@ -1,17 +1,16 @@
 use crate::{
-    ImageTexture, IndexMapExt,
+    F32Bits, ImageTexture, IndexMapExt,
     material::assignments::OutputAssignments,
     monolib::ShaderTextures,
     shader_database::{OutputExpr, Texture, Value},
 };
 use image_dds::image::{RgbaImage, codecs::png::PngEncoder};
 use indexmap::IndexMap;
-use ordered_float::OrderedFloat;
 use rayon::prelude::*;
 use smol_str::SmolStr;
 
 // TODO: This will eventually need to account for parameters and constants.
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub struct GeneratedImageKey {
     pub root_index: usize,
     pub red_index: Option<ImageIndex>,
@@ -22,7 +21,7 @@ pub struct GeneratedImageKey {
     pub invert_green: bool,
 }
 
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub enum ImageIndex {
     Image {
         image_texture: usize,
@@ -30,18 +29,18 @@ pub enum ImageIndex {
         sampler: usize,
         channel: usize,
         texcoord_name: SmolStr,
-        texcoord_scale: Option<[OrderedFloat<f32>; 2]>,
+        texcoord_scale: Option<[F32Bits; 2]>,
     },
     GlobalImage {
         name: SmolStr,
         channel: usize,
         texcoord_name: SmolStr,
-        texcoord_scale: Option<[OrderedFloat<f32>; 2]>,
+        texcoord_scale: Option<[F32Bits; 2]>,
     },
-    Value(OrderedFloat<f32>),
+    Value(F32Bits),
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ImageKey {
     root_index: usize,
     image_index: usize,
@@ -373,7 +372,7 @@ fn find_image_channel<'a>(
 
 fn find_value(index: &Option<ImageIndex>) -> Option<f32> {
     match index {
-        Some(ImageIndex::Value(v)) => Some(**v),
+        Some(ImageIndex::Value(v)) => Some(v.to_float()),
         _ => None,
     }
 }
@@ -445,7 +444,7 @@ fn channel_name(index: &Option<ImageIndex>) -> Option<String> {
             ..
         }) => Some(format!("{image_texture}[{channel}]")),
         Some(ImageIndex::GlobalImage { name, channel, .. }) => Some(format!("{name}[{channel}]")),
-        Some(ImageIndex::Value(v)) => Some(v.to_string()),
+        Some(ImageIndex::Value(v)) => Some(v.to_float().to_string()),
         None => None,
     }
 }

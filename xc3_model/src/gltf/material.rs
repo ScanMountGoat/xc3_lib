@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use crate::gltf::texture::{
     TextureCache, albedo_generated_key, metallic_roughness_generated_key, normal_generated_key,
 };
-use crate::{AddressMode, ImageTexture, Sampler};
+use crate::{AddressMode, F32Bits, ImageTexture, Sampler};
 use gltf::json::validation::Checked::Valid;
 
 use super::texture::{GeneratedImageKey, ImageIndex, emissive_generated_key};
@@ -215,7 +215,7 @@ fn texture_info(texture_index: u32, key: &GeneratedImageKey) -> gltf::json::text
     }
 }
 
-fn texture_scale(key: &GeneratedImageKey) -> Option<[ordered_float::OrderedFloat<f32>; 2]> {
+fn texture_scale(key: &GeneratedImageKey) -> Option<[F32Bits; 2]> {
     // Assume all channels have the same UV attribute and scale.
     match &key.red_index {
         Some(ImageIndex::Image { texcoord_scale, .. }) => *texcoord_scale,
@@ -244,7 +244,7 @@ fn tex_coord(key: &GeneratedImageKey) -> u32 {
 }
 
 fn texture_transform_ext(
-    scale: Option<[ordered_float::OrderedFloat<f32>; 2]>,
+    scale: Option<[F32Bits; 2]>,
     tex_coord: u32,
 ) -> Option<gltf::json::extensions::texture::Info> {
     // TODO: Don't assume the first UV map?
@@ -252,7 +252,10 @@ fn texture_transform_ext(
         texture_transform: Some(gltf::json::extensions::texture::TextureTransform {
             offset: gltf::json::extensions::texture::TextureTransformOffset([0.0; 2]),
             rotation: gltf::json::extensions::texture::TextureTransformRotation(0.0),
-            scale: gltf::json::extensions::texture::TextureTransformScale([u.0, v.0]),
+            scale: gltf::json::extensions::texture::TextureTransformScale([
+                u.to_float(),
+                v.to_float(),
+            ]),
             tex_coord: Some(tex_coord),
             extras: None,
         }),

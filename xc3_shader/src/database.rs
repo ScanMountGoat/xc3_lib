@@ -911,7 +911,7 @@ fn xc3_value(value: crate::expr::Value) -> xc3_model::shader_database::Value {
     match value {
         crate::expr::Value::Int(i) => xc3_model::shader_database::Value::Int(i),
         crate::expr::Value::Uint(u) => xc3_model::shader_database::Value::Uint(u),
-        crate::expr::Value::Float(f) => xc3_model::shader_database::Value::Float(f),
+        crate::expr::Value::Float(f) => xc3_model::shader_database::Value::Float(f.0.into()),
         crate::expr::Value::Bool(b) => xc3_model::shader_database::Value::Bool(b),
         crate::expr::Value::Parameter(parameter) => {
             xc3_model::shader_database::Value::Parameter(xc3_model::shader_database::Parameter {
@@ -962,7 +962,9 @@ fn xc3_value_xyz(value: crate::expr::xyz::ValueXyz) -> xc3_model::shader_databas
                 channel: p.channel.map(xc3_channel_xyz),
             })
         }
-        crate::expr::xyz::ValueXyz::Float(f) => xc3_model::shader_database::ValueXyz::Float(f),
+        crate::expr::xyz::ValueXyz::Float(f) => {
+            xc3_model::shader_database::ValueXyz::Float(f.map(|f| f.0.into()))
+        }
     }
 }
 

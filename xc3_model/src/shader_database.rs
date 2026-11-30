@@ -14,11 +14,13 @@ use std::{
     path::Path,
 };
 
-use ordered_float::OrderedFloat;
 use smol_str::SmolStr;
 use strum::{Display, FromRepr};
 
-use crate::error::{LoadShaderDatabaseError, SaveShaderDatabaseError};
+use crate::{
+    F32Bits,
+    error::{LoadShaderDatabaseError, SaveShaderDatabaseError},
+};
 
 mod io;
 
@@ -153,7 +155,7 @@ pub struct ShaderProgram {
 pub enum Value {
     Int(i32),
     Uint(u32),
-    Float(OrderedFloat<f32>),
+    Float(F32Bits),
     Bool(bool),
     Parameter(Parameter),
     Texture(Texture),
@@ -452,7 +454,7 @@ impl std::fmt::Display for Value {
         match self {
             Value::Int(i) => write!(f, "{i:?}"),
             Value::Uint(u) => write!(f, "{u:?}"),
-            Value::Float(c) => write!(f, "{c:?}"),
+            Value::Float(c) => write!(f, "{:?}", c.to_float()),
             Value::Bool(b) => write!(f, "{b:?}"),
             Value::Parameter(p) => write!(f, "{p}"),
             Value::Texture(t) => write!(f, "{t}"),
@@ -589,7 +591,7 @@ pub enum ValueXyz {
     Texture(TextureXyz),
     Attribute(AttributeXyz),
     Parameter(ParameterXyz),
-    Float([OrderedFloat<f32>; 3]),
+    Float([F32Bits; 3]),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -643,7 +645,7 @@ impl std::fmt::Display for OutputExprXyz {
 impl std::fmt::Display for ValueXyz {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ValueXyz::Float(c) => write!(f, "{c:?}"),
+            ValueXyz::Float(c) => write!(f, "{:?}", c.map(|f| f.to_float())),
             ValueXyz::Parameter(p) => write!(f, "{p}"),
             ValueXyz::Texture(t) => write!(f, "{t}"),
             ValueXyz::Attribute(a) => write!(f, "{a}"),
