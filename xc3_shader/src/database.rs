@@ -58,7 +58,7 @@ pub fn shader_from_glsl(
         fragment.graph.simplify()
     };
 
-    let mut output_dependencies = IndexMap::default();
+    let mut output_exprs = IndexMap::default();
 
     // Some shaders have up to 8 outputs.
     for i in frag_attributes.output_locations.right_values().copied() {
@@ -95,7 +95,7 @@ pub fn shader_from_glsl(
 
             if let Some(value) = value {
                 // Simplify the output name to save space.
-                output_dependencies.insert(format_smolstr!("o{i}.{c}"), value);
+                output_exprs.insert(format_smolstr!("o{i}.{c}"), value);
             }
         }
     }
@@ -115,31 +115,30 @@ pub fn shader_from_glsl(
     }
 
     for e in &exprs {
-        if let OutputExpr::Value(crate::expr::Value::Attribute(a)) = e {
-            if a.name.starts_with("temp") {
+        if let OutputExpr::Value(crate::expr::Value::Attribute(a)) = e
+            && a.name.starts_with("temp") {
                 error!("Unexpected temp var {}", a.name);
             }
-        }
     }
 
     // Don't infer ambient occlusion for shaders with only a color output.
     if version == GameVersion::Xcx && frag_attributes.output_locations.len() > 1 {
-        insert_xcx_de_inferred_ambient_occlusion(&mut output_dependencies, &exprs);
+        insert_xcx_de_inferred_ambient_occlusion(&mut output_exprs, &exprs);
     }
 
     // Merge XYZ channels during database creation to simplify consuming code.
-    let mut output_dependencies_xyz = IndexMap::default();
+    let mut output_exprs_xyz = IndexMap::default();
 
     let mut exprs_xyz = ExprCacheXyz::default();
 
     for i in frag_attributes.output_locations.right_values() {
         if let (Some(x), Some(y), Some(z)) = (
-            output_dependencies.get(&format_smolstr!("o{i}.x")),
-            output_dependencies.get(&format_smolstr!("o{i}.y")),
-            output_dependencies.get(&format_smolstr!("o{i}.z")),
+            output_exprs.get(&format_smolstr!("o{i}.x")),
+            output_exprs.get(&format_smolstr!("o{i}.y")),
+            output_exprs.get(&format_smolstr!("o{i}.z")),
         ) && let Some(xyz) = merge_xyz_exprs(*x, *y, *z, &exprs, &mut exprs_xyz)
         {
-            output_dependencies_xyz.insert(format_smolstr!("o{i}.xyz"), xyz);
+            output_exprs_xyz.insert(format_smolstr!("o{i}.xyz"), xyz);
         }
     }
 
@@ -177,11 +176,11 @@ pub fn shader_from_glsl(
     // TODO: reindex exprs
 
     ShaderProgram {
-        output_dependencies,
+        output_exprs,
         outline_width: outline_width.map(xc3_value),
         discard_condition,
         exprs,
-        output_dependencies_xyz,
+        output_exprs_xyz,
         exprs_xyz,
     }
 }
@@ -614,7 +613,7 @@ pub fn shader_str(s: &ShaderProgram) -> String {
     // Use a condensed representation similar to GLSL for nicer diffs.
     // Reindex exprs for each output to produce fewer changes in diffs.
     let mut output = String::new();
-    for (k, v) in &s.output_dependencies {
+    for (k, v) in &s.output_exprs {
         let mut visited = IndexSet::default();
         write_expr_dependencies_recursive(&mut output, s, *v, &mut visited);
         write_assignment(&mut output, s, k, *v, &mut visited);
@@ -636,7 +635,7 @@ pub fn shader_str(s: &ShaderProgram) -> String {
         write_assignment(&mut output, s, "discard", i, &mut visited);
         writeln!(&mut output).unwrap();
     }
-    for (k, v) in &s.output_dependencies_xyz {
+    for (k, v) in &s.output_exprs_xyz {
         let mut visited = IndexSet::default();
         let mut visited_xyz = IndexSet::default();
         write_expr_xyz_dependencies_recursive(&mut output, s, *v, &mut visited, &mut visited_xyz);
@@ -900,7 +899,7 @@ pub fn shader_graphviz(shader: &ShaderProgram) -> String {
             _ => (),
         }
     }
-    for (name, i) in &shader.output_dependencies {
+    for (name, i) in &shader.output_exprs {
         writeln!(&mut text, "    {i} -> {name:?}").unwrap();
     }
     writeln!(&mut text, "}}").unwrap();

@@ -668,6 +668,14 @@ fn write_func_xyz(
         OperationXyz::Greater => write!(wgsl, "({a}{} > {a}{})", arg0?, arg1?).unwrap(),
         OperationXyz::LessEqual => write!(wgsl, "({a}{} <= {a}{})", arg0?, arg1?).unwrap(),
         OperationXyz::GreaterEqual => write!(wgsl, "({a}{} >= {a}{})", arg0?, arg1?).unwrap(),
+        OperationXyz::NormalMap => write!(wgsl,
+            "apply_normal_map(create_normal_map({a}{}.x, {a}{}.y), 1.0, in.tangent.xyz, bitangent.xyz, in.normal.xyz).xyz",
+            arg0?, arg1?
+        ).unwrap(),
+        OperationXyz::NormalMapIntensity => write!(wgsl,
+            "apply_normal_map(create_normal_map({a}{}.x, {a}{}.y), {a}{}.x, in.tangent.xyz, bitangent.xyz, in.normal.xyz).xyz",
+            arg0?, arg1?, arg2?
+        ).unwrap(),
         OperationXyz::Monochrome => write!(
             wgsl,
             "monochrome({a}{0}.x, {a}{0}.y, {a}{0}.z, {a}{1}.x)",
@@ -692,6 +700,13 @@ fn write_func_xyz(
         OperationXyz::Sin => write!(wgsl, "sin({a}{})", arg0?).unwrap(),
         OperationXyz::Cos => write!(wgsl, "cos({a}{})", arg0?).unwrap(),
         OperationXyz::Normalize => write!(wgsl, "normalize({a}{})", arg0?).unwrap(),
+        // Assume skinning is already applied.
+        OperationXyz::SkinVector => write!(wgsl, "{a}{}", arg0?).unwrap(),
+        OperationXyz::SkinPoint => write!(wgsl, "{a}{}", arg0?).unwrap(),
+        OperationXyz::ValInfIntensity => write!(wgsl,
+            "val_inf_intensity({a}{}, in.val_inf.xyz, {a}{}.x).x",
+            arg0?, arg1?
+        ).unwrap(),
     }
     write!(wgsl, "{}", channel_xyz_wgsl(channel)).unwrap();
     Some(())

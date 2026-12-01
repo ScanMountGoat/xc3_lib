@@ -140,7 +140,7 @@ fn output_assignment(shader: &ShaderProgram, output_index: usize) -> OutputAssig
         z: output_channel_assignment(shader, output_index, 'z'),
         w: output_channel_assignment(shader, output_index, 'w'),
         xyz: shader
-            .output_dependencies_xyz
+            .output_exprs_xyz
             .get(&format_smolstr!("o{output_index}.xyz"))
             .copied(),
     }
@@ -152,7 +152,7 @@ fn output_channel_assignment(
     channel: char,
 ) -> Option<usize> {
     shader
-        .output_dependencies
+        .output_exprs
         .get(&format_smolstr!("o{output_index}.{channel}"))
         .copied()
 }

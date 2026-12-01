@@ -128,7 +128,7 @@ pub struct ShaderProgram {
     /// Renderers can generate unique shaders for each model like xc3_wgpu.
     /// Node based editors like Blender's shader editor should use these values
     /// to determine how to construct node groups.
-    pub output_dependencies: IndexMap<SmolStr, usize>,
+    pub output_exprs: IndexMap<SmolStr, usize>,
 
     // TODO: Index into exprs as well
     /// The parameter multiplied by vertex alpha to determine outline width.
@@ -143,7 +143,7 @@ pub struct ShaderProgram {
     /// Indices into [exprs_xyz](#structfield.exprs_xyz) for values assigned to the XYZ channels of a fragment output.
     ///
     /// This only contains values if the XYZ channels can be successfully merged.
-    pub output_dependencies_xyz: IndexMap<SmolStr, usize>,
+    pub output_exprs_xyz: IndexMap<SmolStr, usize>,
 
     /// Unique merged XYZ exprs used for this program.
     pub exprs_xyz: Vec<OutputExprXyz>,
@@ -359,7 +359,6 @@ pub enum Operation {
     MatMulVectorInstanceY,
     /// `(instance_transform * vec4(arg0, arg1, arg2, 0.0)).z`
     MatMulVectorInstanceZ,
-    // TODO: Separate operations for skin point vs vector?
     SkinVectorX,
     SkinVectorY,
     SkinVectorZ,
@@ -545,6 +544,8 @@ pub enum OperationXyz {
     LessEqual,
     /// `arg0.xyz >= arg1.xyz`
     GreaterEqual,
+    NormalMap,
+    NormalMapIntensity,
     /// `monochrome(arg0.x, arg0.y, arg0.z, arg1.x)`
     Monochrome,
     /// `-arg0.xyz`
@@ -583,6 +584,10 @@ pub enum OperationXyz {
     Cos,
     /// `normalize(arg0.xyz)`
     Normalize,
+    // TODO: matmul operations?
+    SkinVector,
+    SkinPoint,
+    ValInfIntensity,
 }
 
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]

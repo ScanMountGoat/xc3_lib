@@ -1,7 +1,4 @@
-use crate::expr::{
-    OutputExpr,
-    xyz::{ExprCacheXyz, MergeXyzArgs, OperationXyzChannel, merge_xyz_exprs},
-};
+use crate::expr::xyz::{OperationXyzChannel, XyzArg, XyzArgs};
 use xc3_model::shader_database::{Operation, OperationXyz};
 
 impl OperationXyzChannel for Operation {
@@ -45,12 +42,12 @@ impl OperationXyzChannel for Operation {
             Operation::LessEqual => Some((OperationXyz::LessEqual, None)),
             Operation::GreaterEqual => Some((OperationXyz::GreaterEqual, None)),
             Operation::Dot4 => None,
-            Operation::NormalMapX => None,
-            Operation::NormalMapY => None,
-            Operation::NormalMapZ => None,
-            Operation::NormalMapIntensityX => None,
-            Operation::NormalMapIntensityY => None,
-            Operation::NormalMapIntensityZ => None,
+            Operation::NormalMapX => Some((OperationXyz::NormalMap, Some('x'))),
+            Operation::NormalMapY => Some((OperationXyz::NormalMap, Some('y'))),
+            Operation::NormalMapZ => Some((OperationXyz::NormalMap, Some('z'))),
+            Operation::NormalMapIntensityX => Some((OperationXyz::NormalMapIntensity, Some('x'))),
+            Operation::NormalMapIntensityY => Some((OperationXyz::NormalMapIntensity, Some('y'))),
+            Operation::NormalMapIntensityZ => Some((OperationXyz::NormalMapIntensity, Some('z'))),
             Operation::MonochromeX => Some((OperationXyz::Monochrome, Some('x'))),
             Operation::MonochromeY => Some((OperationXyz::Monochrome, Some('y'))),
             Operation::MonochromeZ => Some((OperationXyz::Monochrome, Some('z'))),
@@ -93,77 +90,33 @@ impl OperationXyzChannel for Operation {
             Operation::MatMulVectorInstanceX => None,
             Operation::MatMulVectorInstanceY => None,
             Operation::MatMulVectorInstanceZ => None,
-            Operation::SkinVectorX => None,
-            Operation::SkinVectorY => None,
-            Operation::SkinVectorZ => None,
-            Operation::SkinPointX => None,
-            Operation::SkinPointY => None,
-            Operation::SkinPointZ => None,
+            Operation::SkinVectorX => Some((OperationXyz::SkinVector, Some('x'))),
+            Operation::SkinVectorY => Some((OperationXyz::SkinVector, Some('y'))),
+            Operation::SkinVectorZ => Some((OperationXyz::SkinVector, Some('z'))),
+            Operation::SkinPointX => Some((OperationXyz::SkinPoint, Some('x'))),
+            Operation::SkinPointY => Some((OperationXyz::SkinPoint, Some('y'))),
+            Operation::SkinPointZ => Some((OperationXyz::SkinPoint, Some('z'))),
             Operation::IsNaN => None,
             // TODO: Combined xyz operation?
-            Operation::ValInfIntensityX => None,
-            Operation::ValInfIntensityY => None,
-            Operation::ValInfIntensityZ => None,
+            Operation::ValInfIntensityX => Some((OperationXyz::ValInfIntensity, Some('x'))),
+            Operation::ValInfIntensityY => Some((OperationXyz::ValInfIntensity, Some('y'))),
+            Operation::ValInfIntensityZ => Some((OperationXyz::ValInfIntensity, Some('z'))),
         }
     }
 }
 
-impl MergeXyzArgs<Operation> for OperationXyz {
-    fn merge_xyz_args(
-        &self,
-        args_x: &[usize],
-        args_y: &[usize],
-        args_z: &[usize],
-        exprs: &[OutputExpr<Operation>],
-        exprs_xyz: &mut ExprCacheXyz<Self>,
-    ) -> Option<Vec<usize>> {
-        let mut args = Vec::new();
-
-        // TODO: Merge incompatible scalar args into vector args instead of returning None.
-        match *self {
-            OperationXyz::Monochrome => {
-                // TODO: Check that all args are the same?
-                let rgb = merge_xyz_exprs(
-                    *args_x.first()?,
-                    *args_y.get(1)?,
-                    *args_z.get(2)?,
-                    exprs,
-                    exprs_xyz,
-                )?;
-                args.push(rgb);
-
-                // TODO: This should be the same scalar for all channels?
-                let ratio = merge_xyz_exprs(
-                    *args_x.get(3)?,
-                    *args_y.get(3)?,
-                    *args_z.get(3)?,
-                    exprs,
-                    exprs_xyz,
-                )?;
-                args.push(ratio);
-            }
-            OperationXyz::Reflect => {
-                // TODO: Check that all args are the same.
-                let eye = merge_xyz_exprs(args_x[0], args_x[1], args_x[2], exprs, exprs_xyz)?;
-                args.push(eye);
-
-                let normal = merge_xyz_exprs(args_x[3], args_x[4], args_x[5], exprs, exprs_xyz)?;
-                args.push(normal);
-            }
-            OperationXyz::Normalize => {
-                // TODO: Check that all args are the same.
-                let xyz = merge_xyz_exprs(args_x[0], args_x[1], args_x[2], exprs, exprs_xyz)?;
-                args.push(xyz);
-            }
-            _ => {
-                for ((x, y), z) in args_x.iter().zip(args_y.iter()).zip(args_z.iter()) {
-                    let arg = merge_xyz_exprs(*x, *y, *z, exprs, exprs_xyz)?;
-                    args.push(arg);
-                }
-            }
+impl XyzArgs for OperationXyz {
+    fn xyz_args(&self) -> Option<Vec<XyzArg>> {
+        match self {
+            OperationXyz::Reflect => Some(vec![XyzArg::Merged]),
+            OperationXyz::Monochrome => Some(vec![XyzArg::Merged, XyzArg::Separate]),
+            OperationXyz::Normalize => Some(vec![XyzArg::Merged]),
+            OperationXyz::SkinVector => Some(vec![XyzArg::Merged]),
+            OperationXyz::SkinPoint => Some(vec![XyzArg::Merged]),
+            OperationXyz::ValInfIntensity => Some(vec![XyzArg::Merged, XyzArg::Separate]),
+            // Use XyzArg::Separate for all args
+            _ => None,
         }
-
-        Some(args)
     }
 }
 
@@ -172,8 +125,11 @@ mod tests {
     use super::*;
 
     use crate::expr::{
-        Attribute, Texture, Value,
-        xyz::{AttributeXyz, ChannelXyz, OutputExprXyz, TextureXyz, ValueXyz},
+        Attribute, OutputExpr, Texture, Value,
+        xyz::{
+            AttributeXyz, ChannelXyz, ExprCacheXyz, OutputExprXyz, TextureXyz, ValueXyz,
+            merge_xyz_exprs,
+        },
     };
 
     fn merge_xyz(

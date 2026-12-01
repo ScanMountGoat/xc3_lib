@@ -86,17 +86,17 @@ pub struct ShaderDatabaseIndexed {
 #[derive(Debug, PartialEq, Eq, Clone)]
 struct ShaderProgramIndexed {
     // There are very few unique dependencies across all shaders in a game dump.
-    // Normalize the data to greatly reduce the size file size.
+    // Normalize the data to greatly reduce the file size.
     #[br(parse_with = parse_vec)]
     #[bw(write_with = write_vec)]
-    output_dependencies: Vec<(VarInt, VarInt)>,
+    output_exprs: Vec<(VarInt, VarInt)>,
 
     outline_width: OptVarInt,
     discard_condition: OptVarInt,
 
     #[br(parse_with = parse_vec)]
     #[bw(write_with = write_vec)]
-    output_dependencies_xyz: Vec<(VarInt, VarInt)>,
+    output_exprs_xyz: Vec<(VarInt, VarInt)>,
 
     // Store the used global indices to reduce recursion later.
     #[br(parse_with = parse_vec)]
@@ -403,8 +403,8 @@ impl ShaderDatabaseIndexed {
         }
 
         ShaderProgramIndexed {
-            output_dependencies: p
-                .output_dependencies
+            output_exprs: p
+                .output_exprs
                 .into_iter()
                 .map(|(output, value)| {
                     let output_index = add_string(&mut self.outputs, output);
@@ -416,8 +416,8 @@ impl ShaderDatabaseIndexed {
                     .map(|v| self.add_value(v, &p.exprs, &mut expr_indices).0),
             ),
             discard_condition: OptVarInt(p.discard_condition.map(|i| expr_indices[i].0)),
-            output_dependencies_xyz: p
-                .output_dependencies_xyz
+            output_exprs_xyz: p
+                .output_exprs_xyz
                 .into_iter()
                 .map(|(output, value)| {
                     let output_index = add_string(&mut self.outputs, output);
@@ -591,27 +591,27 @@ impl ShaderDatabaseIndexed {
         }
 
         // Use a reference to look up by key and not by index.
-        let output_dependencies = p
-            .output_dependencies
+        let output_exprs = p
+            .output_exprs
             .iter()
             .map(|(output, value)| (self.outputs[output.0].clone(), expr_to_index[&value.0]))
             .collect();
 
-        let output_dependencies_xyz = p
-            .output_dependencies_xyz
+        let output_exprs_xyz = p
+            .output_exprs_xyz
             .iter()
             .map(|(output, value)| (self.outputs[output.0].clone(), expr_xyz_to_index[&value.0]))
             .collect();
 
         ShaderProgram {
-            output_dependencies,
+            output_exprs,
             outline_width: p
                 .outline_width
                 .0
                 .map(|i| self.value_from_indexed(&self.values[i], &mut expr_to_index)),
             discard_condition: p.discard_condition.0.map(|i| expr_to_index[&i]),
             exprs: exprs.into_iter().collect(),
-            output_dependencies_xyz,
+            output_exprs_xyz,
             exprs_xyz: exprs_xyz.into_iter().collect(),
         }
     }

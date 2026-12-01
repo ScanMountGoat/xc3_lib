@@ -8,21 +8,26 @@ use crate::expr::{Attribute, OutputExpr, Parameter, Value};
 type IndexSet<T> = indexmap::IndexSet<T, ahash::RandomState>;
 type IndexMap<K, V> = indexmap::IndexMap<K, V, ahash::RandomState>;
 
+// TODO: use an enum for channel instead of char
 pub trait OperationXyzChannel {
     type OperationXyz;
 
+    /// The vector operation and channel like `OpScalar::NormalizeX -> (OpVector::Normalize, Some('x'))`.
     fn operation_xyz_channel(&self) -> Option<(Self::OperationXyz, Option<char>)>;
 }
 
-pub trait MergeXyzArgs<Op>: Sized {
-    fn merge_xyz_args(
-        &self,
-        args_x: &[usize],
-        args_y: &[usize],
-        args_z: &[usize],
-        exprs: &[OutputExpr<Op>],
-        exprs_xyz: &mut ExprCacheXyz<Self>,
-    ) -> Option<Vec<usize>>;
+// The merge behavior for combining lists of 3 scalar arg lists into vector args.
+pub enum XyzArg {
+    /// Merge 3 separate args from each x, y, z arg list into a single vector
+    /// like `scalar_func(x, y, z) -> vector_func(xyz)`.
+    Merged,
+    /// Merge one scalar arg from each x, y, z arg list into a single vector.
+    Separate,
+}
+
+pub trait XyzArgs {
+    /// Determine how to merge the scalar args or use [XyzArg::Separate] for all args if [None].
+    fn xyz_args(&self) -> Option<Vec<XyzArg>>;
 }
 
 // TODO: make this generic over the vector length?
@@ -120,7 +125,7 @@ pub fn merge_xyz_exprs<Op>(
 ) -> Option<usize>
 where
     Op: OperationXyzChannel + Copy,
-    <Op as OperationXyzChannel>::OperationXyz: MergeXyzArgs<Op> + PartialEq + Eq + Hash,
+    <Op as OperationXyzChannel>::OperationXyz: XyzArgs + PartialEq + Copy + Eq + Hash,
 {
     // Avoid processing the same set of assignments more than once.
     match exprs_xyz.expr_xyz_index.get(&(x, y, z)) {
@@ -147,7 +152,7 @@ where
                 ) => {
                     let (op, channel) = op_xyz(*op_x, *op_y, *op_z)?;
                     if args_x.len() == args_y.len() && args_y.len() == args_z.len() {
-                        let args = op.merge_xyz_args(args_x, args_y, args_z, exprs, exprs_xyz)?;
+                        let args = merge_xyz_args(op, args_x, args_y, args_z, exprs, exprs_xyz)?;
                         Some(OutputExprXyz::Func { op, args, channel })
                     } else {
                         None
@@ -227,6 +232,68 @@ where
             Some(index)
         }
     }
+}
+
+fn merge_xyz_args<OpXyz, OpScalar>(
+    op_xyz: OpXyz,
+    args_x: &[usize],
+    args_y: &[usize],
+    args_z: &[usize],
+    exprs: &[OutputExpr<OpScalar>],
+    exprs_xyz: &mut ExprCacheXyz<OpXyz>,
+) -> Option<Vec<usize>>
+where
+    OpXyz: XyzArgs + Copy + PartialEq + Eq + Hash,
+    OpScalar: OperationXyzChannel + Copy,
+    OpScalar: OperationXyzChannel<OperationXyz = OpXyz>,
+{
+    let mut args = Vec::new();
+
+    // TODO: Merge incompatible scalar args into vector args instead of returning None.
+    match op_xyz.xyz_args() {
+        Some(xyz_args) => {
+            let mut arg_index = 0;
+            for arg in xyz_args {
+                match arg {
+                    XyzArg::Merged => {
+                        // Consume and merge 3 args from each arg list.
+                        // TODO: Check that all xyz args are the same at each used index
+                        let xyz = merge_xyz_exprs(
+                            *args_x.get(arg_index)?,
+                            *args_x.get(arg_index + 1)?,
+                            *args_x.get(arg_index + 2)?,
+                            exprs,
+                            exprs_xyz,
+                        )?;
+                        arg_index += 3;
+                        args.push(xyz);
+                    }
+                    XyzArg::Separate => {
+                        // Consume a single arg from each arg list.
+                        // This should be the same scalar for all channels.
+                        let arg = merge_xyz_exprs(
+                            *args_x.get(arg_index)?,
+                            *args_y.get(arg_index)?,
+                            *args_z.get(arg_index)?,
+                            exprs,
+                            exprs_xyz,
+                        )?;
+                        arg_index += 1;
+                        args.push(arg);
+                    }
+                }
+            }
+        }
+        None => {
+            // Merge each corresponding arg in each list as the default behavior.
+            for ((x, y), z) in args_x.iter().zip(args_y.iter()).zip(args_z.iter()) {
+                let arg = merge_xyz_exprs(*x, *y, *z, exprs, exprs_xyz)?;
+                args.push(arg);
+            }
+        }
+    }
+
+    Some(args)
 }
 
 fn op_xyz<Op: OperationXyzChannel>(

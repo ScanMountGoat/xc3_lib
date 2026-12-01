@@ -619,7 +619,7 @@ fn get_shader_legacy<S: GetProgramHash>(
     let program = shader_database?.get(hash)?;
 
     let is_single_output = program
-        .output_dependencies
+        .output_exprs
         .keys()
         .all(|k| matches!(k.as_str(), "o0.x" | "o0.y" | "o0.z" | "o0.w"));
 
@@ -633,7 +633,7 @@ fn get_shader_legacy<S: GetProgramHash>(
     // 4: depth (alpha is glossiness)
     let output_dependencies = if !is_single_output {
         program
-            .output_dependencies
+            .output_exprs
             .iter()
             .filter_map(|(k, v)| match k.as_str() {
                 // Ambient Occlusion
@@ -664,12 +664,12 @@ fn get_shader_legacy<S: GetProgramHash>(
             .collect()
     } else {
         // Some shaders only write to color and shouldn't be remapped.
-        program.output_dependencies.clone()
+        program.output_exprs.clone()
     };
 
     let output_dependencies_xyz = if !is_single_output {
         program
-            .output_dependencies_xyz
+            .output_exprs_xyz
             .iter()
             .filter_map(|(k, v)| match k.as_str() {
                 // Color
@@ -683,12 +683,12 @@ fn get_shader_legacy<S: GetProgramHash>(
             .collect()
     } else {
         // Some shaders only write to color and shouldn't be remapped.
-        program.output_dependencies_xyz.clone()
+        program.output_exprs_xyz.clone()
     };
 
     Some(ShaderProgram {
-        output_dependencies,
-        output_dependencies_xyz,
+        output_exprs: output_dependencies,
+        output_exprs_xyz: output_dependencies_xyz,
         ..program
     })
 }
