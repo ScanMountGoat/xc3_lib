@@ -1527,7 +1527,7 @@ fn check_wimdo_model(path: &Path, check_read_write: bool, database: Option<&Shad
 fn check_shader_dependencies(root: &ModelRoot, path: &Path) {
     for m in &root.models.materials {
         if let Some(shader) = &m.shader {
-            for (k, v) in &shader.output_dependencies {
+            for (k, v) in &shader.output_exprs {
                 if has_unsupported_values(&shader.exprs, *v) {
                     println!(
                         "Unsupported operations for {:?}, {k:?}, technique {}, {path:?}",
