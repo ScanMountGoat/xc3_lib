@@ -116,9 +116,10 @@ pub fn shader_from_glsl(
 
     for e in &exprs {
         if let OutputExpr::Value(crate::expr::Value::Attribute(a)) = e
-            && a.name.starts_with("temp") {
-                error!("Unexpected temp var {}", a.name);
-            }
+            && a.name.starts_with("temp")
+        {
+            error!("Unexpected temp var {}", a.name);
+        }
     }
 
     // Don't infer ambient occlusion for shaders with only a color output.

@@ -293,6 +293,10 @@ impl Graph {
     ///
     /// This uses substitution to eliminate assignments and other algebraic identities.
     pub fn simplify(&self) -> Self {
+        self.simplify_post_order().simplify_pre_order()
+    }
+
+    fn simplify_post_order(&self) -> Self {
         // Simplify iteratively to avoid stack overflow from recursion on node input exprs.
         // This assumes exprs appear after their arg dependencies.
         // This starts by simplifying "leaf" expr values and works up the tree.
@@ -300,9 +304,39 @@ impl Graph {
         let mut simplified = BTreeMap::new();
         let mut exprs = self.exprs.iter().cloned().collect();
         for i in 0..self.exprs.len() {
-            self.simplify_expr(i, &mut simplified, &mut exprs);
+            // Most simplification rules are applied bottom-up.
+            self.simplify_expr_post_order(i, &mut simplified, &mut exprs);
         }
 
+        self.simplify_inner(simplified, &mut exprs)
+    }
+
+    fn simplify_pre_order(&self) -> Self {
+        // Simplify top-down starting from the "root" exprs.
+        // TODO: do this without recursion.
+        let mut simplified = BTreeMap::new();
+        let mut exprs = self.exprs.iter().cloned().collect();
+        let mut expr_overrides = BTreeMap::new();
+        if let Some(i) = self.discard_condition {
+            self.simplify_expr_pre_order(i, &mut simplified, &mut exprs, &mut expr_overrides);
+        }
+        for node in &self.nodes {
+            self.simplify_expr_pre_order(
+                node.input,
+                &mut simplified,
+                &mut exprs,
+                &mut expr_overrides,
+            );
+        }
+
+        self.simplify_inner(simplified, &mut exprs)
+    }
+
+    fn simplify_inner(
+        &self,
+        simplified: BTreeMap<usize, Expr>,
+        exprs: &mut IndexSet<Expr>,
+    ) -> Graph {
         // Keep only output nodes that aren't referenced by other nodes.
         let referenced_node_indices: BTreeSet<_> = self
             .exprs
@@ -357,7 +391,7 @@ impl Graph {
         }
     }
 
-    fn simplify_expr(
+    fn simplify_expr_post_order(
         &self,
         input: usize,
         simplified: &mut BTreeMap<usize, Expr>,
@@ -367,13 +401,13 @@ impl Graph {
         if let Some(expr) = simplified.get(&input) {
             expr.clone()
         } else {
-            let result = self.simplify_expr_inner(input, simplified, exprs);
+            let result = self.simplify_expr_post_order_inner(input, simplified, exprs);
             simplified.insert(input, result.clone());
             result
         }
     }
 
-    fn simplify_expr_inner(
+    fn simplify_expr_post_order_inner(
         &self,
         input: usize,
         simplified: &mut BTreeMap<usize, Expr>,
@@ -388,7 +422,7 @@ impl Graph {
                 // TODO: This doesn't work properly for some reason?
                 // Simplify assignments using variable substitution.
                 let node = &self.nodes[*node_index];
-                let mut expr = self.simplify_expr(node.input, simplified, exprs);
+                let mut expr = self.simplify_expr_post_order(node.input, simplified, exprs);
 
                 // Don't apply the channel if it's already applied to the output.
                 // This mostly applies to latte shaders.
@@ -399,7 +433,7 @@ impl Graph {
                 expr
             }
             Expr::Unary(UnaryOp::Negate, e) => {
-                let e = self.simplify_expr(*e, simplified, exprs);
+                let e = self.simplify_expr_post_order(*e, simplified, exprs);
 
                 if let Expr::Float(f) = e {
                     // -(f) == -f
@@ -409,12 +443,12 @@ impl Graph {
                 }
             }
             Expr::Unary(op, e) => {
-                let new_e = self.simplify_expr(*e, simplified, exprs);
+                let new_e = self.simplify_expr_post_order(*e, simplified, exprs);
                 Expr::Unary(*op, exprs.insert_full(new_e).0)
             }
             Expr::Binary(BinaryOp::Sub, a, b) => {
-                let a = self.simplify_expr(*a, simplified, exprs);
-                let b = self.simplify_expr(*b, simplified, exprs);
+                let a = self.simplify_expr_post_order(*a, simplified, exprs);
+                let b = self.simplify_expr_post_order(*b, simplified, exprs);
 
                 // TODO: a - -b == a + b
                 if let Expr::Float(OrderedFloat(0.0)) = a {
@@ -429,8 +463,8 @@ impl Graph {
                 }
             }
             Expr::Binary(BinaryOp::Add, a, b) => {
-                let a = self.simplify_expr(*a, simplified, exprs);
-                let b = self.simplify_expr(*b, simplified, exprs);
+                let a = self.simplify_expr_post_order(*a, simplified, exprs);
+                let b = self.simplify_expr_post_order(*b, simplified, exprs);
 
                 match (a, b) {
                     // 0.0 + b == b
@@ -463,8 +497,8 @@ impl Graph {
                 }
             }
             Expr::Binary(BinaryOp::Mul, a, b) => {
-                let a = self.simplify_expr(*a, simplified, exprs);
-                let b = self.simplify_expr(*b, simplified, exprs);
+                let a = self.simplify_expr_post_order(*a, simplified, exprs);
+                let b = self.simplify_expr_post_order(*b, simplified, exprs);
 
                 match (a, b) {
                     // a * 1.0 == a
@@ -487,14 +521,14 @@ impl Graph {
                 }
             }
             Expr::Binary(op, a, b) => {
-                let new_a = self.simplify_expr(*a, simplified, exprs);
-                let new_b = self.simplify_expr(*b, simplified, exprs);
+                let new_a = self.simplify_expr_post_order(*a, simplified, exprs);
+                let new_b = self.simplify_expr_post_order(*b, simplified, exprs);
                 Expr::Binary(*op, exprs.insert_full(new_a).0, exprs.insert_full(new_b).0)
             }
             Expr::Ternary(a, b, c) => {
-                let new_a = self.simplify_expr(*a, simplified, exprs);
-                let new_b = self.simplify_expr(*b, simplified, exprs);
-                let new_c = self.simplify_expr(*c, simplified, exprs);
+                let new_a = self.simplify_expr_post_order(*a, simplified, exprs);
+                let new_b = self.simplify_expr_post_order(*b, simplified, exprs);
+                let new_c = self.simplify_expr_post_order(*c, simplified, exprs);
                 Expr::Ternary(
                     exprs.insert_full(new_a).0,
                     exprs.insert_full(new_b).0,
@@ -509,7 +543,7 @@ impl Graph {
                 let args: Vec<_> = args
                     .iter()
                     .map(|arg| {
-                        let new_arg = self.simplify_expr(*arg, simplified, exprs);
+                        let new_arg = self.simplify_expr_post_order(*arg, simplified, exprs);
                         exprs.insert_full(new_arg).0
                     })
                     .collect();
@@ -562,11 +596,161 @@ impl Graph {
                 name: name.clone(),
                 field: field.clone(),
                 index: index.map(|i| {
-                    let new_index = self.simplify_expr(i, simplified, exprs);
+                    let new_index = self.simplify_expr_post_order(i, simplified, exprs);
                     exprs.insert_full(new_index).0
                 }),
                 index2: index2.map(|i| {
-                    let new_index = self.simplify_expr(i, simplified, exprs);
+                    let new_index = self.simplify_expr_post_order(i, simplified, exprs);
+                    exprs.insert_full(new_index).0
+                }),
+                channel: *channel,
+            },
+            i => i.clone(),
+        }
+    }
+
+    fn simplify_expr_pre_order(
+        &self,
+        input: usize,
+        simplified: &mut BTreeMap<usize, Expr>,
+        exprs: &mut IndexSet<Expr>,
+        expr_overrides: &mut BTreeMap<usize, Expr>,
+    ) -> Expr {
+        // Recursively simplify an expression.
+        if let Some(expr) = expr_overrides
+            .get(&input)
+            .or_else(|| simplified.get(&input))
+        {
+            expr.clone()
+        } else {
+            let result =
+                self.simplify_expr_pre_order_inner(input, simplified, exprs, expr_overrides);
+            simplified.insert(input, result.clone());
+            result
+        }
+    }
+
+    fn simplify_expr_pre_order_inner(
+        &self,
+        input: usize,
+        simplified: &mut BTreeMap<usize, Expr>,
+        exprs: &mut IndexSet<Expr>,
+        expr_overrides: &mut BTreeMap<usize, Expr>,
+    ) -> Expr {
+        // TODO: avoid clone
+        let expr = expr_overrides
+            .get(&input)
+            .cloned()
+            .unwrap_or_else(|| exprs[input].clone());
+        match &expr {
+            Expr::Node {
+                node_index,
+                channel,
+            } => {
+                {
+                    // TODO: This doesn't work properly for some reason?
+                    // Simplify assignments using variable substitution.
+                    let node = &self.nodes[*node_index];
+                    let mut expr =
+                        self.simplify_expr_pre_order(node.input, simplified, exprs, expr_overrides);
+
+                    // Don't apply the channel if it's already applied to the output.
+                    // This mostly applies to latte shaders.
+                    // R3.x = result; R4.y = R3.x; -> R4.y = result;
+                    if node.output.channel != *channel {
+                        expr.set_channel(*channel);
+                    }
+                    expr
+                }
+            }
+            Expr::Unary(UnaryOp::Negate, e) => {
+                let e = self.simplify_expr_pre_order(*e, simplified, exprs, expr_overrides);
+                Expr::Unary(UnaryOp::Negate, exprs.insert_full(e).0)
+            }
+            Expr::Unary(op, e) => {
+                let new_e = self.simplify_expr_pre_order(*e, simplified, exprs, expr_overrides);
+                Expr::Unary(*op, exprs.insert_full(new_e).0)
+            }
+            Expr::Binary(op, a, b) => {
+                let new_a = self.simplify_expr_pre_order(*a, simplified, exprs, expr_overrides);
+                let new_b = self.simplify_expr_pre_order(*b, simplified, exprs, expr_overrides);
+                Expr::Binary(*op, exprs.insert_full(new_a).0, exprs.insert_full(new_b).0)
+            }
+            Expr::Ternary(condition, a, b) => {
+                let new_condition =
+                    self.simplify_expr_pre_order(*condition, simplified, exprs, expr_overrides);
+
+                match new_condition {
+                    Expr::Bool(true) => {
+                        self.simplify_expr_pre_order(*a, simplified, exprs, expr_overrides)
+                    }
+                    Expr::Bool(false) => {
+                        self.simplify_expr_pre_order(*b, simplified, exprs, expr_overrides)
+                    }
+                    _ => {
+                        let previous = expr_overrides.get(condition).cloned();
+
+                        // The condition is always true in the first branch.
+                        expr_overrides.insert(*condition, Expr::Bool(true));
+                        let new_a =
+                            self.simplify_expr_pre_order(*a, simplified, exprs, expr_overrides);
+
+                        // The condition is always false in the second branch.
+                        expr_overrides.insert(*condition, Expr::Bool(false));
+                        let new_b =
+                            self.simplify_expr_pre_order(*b, simplified, exprs, expr_overrides);
+
+                        if let Some(expr) = previous {
+                            expr_overrides.insert(*condition, expr);
+                        } else {
+                            expr_overrides.remove(condition);
+                        }
+
+                        Expr::Ternary(
+                            exprs.insert_full(new_condition).0,
+                            exprs.insert_full(new_a).0,
+                            exprs.insert_full(new_b).0,
+                        )
+                    }
+                }
+            }
+            Expr::Func {
+                name,
+                args,
+                channel,
+            } => {
+                let args: Vec<_> = args
+                    .iter()
+                    .map(|arg| {
+                        let new_arg =
+                            self.simplify_expr_pre_order(*arg, simplified, exprs, expr_overrides);
+                        exprs.insert_full(new_arg).0
+                    })
+                    .collect();
+
+                Expr::Func {
+                    name: name.clone(),
+                    args,
+                    channel: *channel,
+                }
+            }
+            Expr::Parameter {
+                name,
+                field,
+                index,
+                index2,
+                channel,
+            } => Expr::Parameter {
+                name: name.clone(),
+                field: field.clone(),
+                index: index.map(|i| {
+                    let new_index =
+                        self.simplify_expr_pre_order(i, simplified, exprs, expr_overrides);
+                    exprs.insert_full(new_index).0
+                }),
+                index2: index2.map(|i| {
+                    let new_index =
+                        self.simplify_expr_pre_order(i, simplified, exprs, expr_overrides);
                     exprs.insert_full(new_index).0
                 }),
                 channel: *channel,
@@ -906,6 +1090,68 @@ mod tests {
                 b2 = -1;
                 c2 = 2.0;
                 d2 = 3;
+            "},
+            graph.simplify().to_glsl()
+        );
+    }
+
+    #[test]
+    fn simplify_if_statements() {
+        let glsl = indoc! {"
+            void main() {     
+                if (a < 0.0) {
+                    b = 1.0;
+                    c = b + d;
+                }
+            }
+        "};
+        let graph = Graph::parse_glsl(glsl).unwrap();
+
+        assert_eq!(
+            "c = (a < 0.0) ? (1.0 + d) : c;\n",
+            graph.simplify().to_glsl()
+        );
+    }
+
+    #[test]
+    fn simplify_if_statements_fixed_conditions() {
+        let glsl = indoc! {"
+            void main() {     
+                a = 1.0;
+                b = 2.0;
+                if (true) {
+                    a = 1.5;
+                }
+                if (false) {
+                    a = 3.0;
+                }
+            }
+        "};
+        let graph = Graph::parse_glsl(glsl).unwrap();
+
+        assert_eq!(
+            indoc! {"
+                b = 2.0;
+                a = 1.5;
+            "},
+            graph.simplify().to_glsl()
+        );
+    }
+
+    #[test]
+    fn simplify_ternary() {
+        let glsl = indoc! {"
+            void main() {     
+                a = true ? 1.0 : 2.0;
+                b = false ? 3.0: 4.0;
+            }
+        "};
+        let graph = Graph::parse_glsl(glsl).unwrap();
+
+        assert_eq!(
+            indoc! {"
+                a = 1.0;
+                b = 4.0;
             "},
             graph.simplify().to_glsl()
         );
