@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Improved accuracy of material assignments for ambient occlusion for Xenoblade Chronicles X Definitive Edition.
 * Improved the model viewport framing for xc3_wgpu_batch.
 * Reworked shader database and material output assignments to represent normal mapping as an operation. This replaces any references to normal map intensity.
+* Improved the rendering accuracy for various models.
 
 ### Fixed
 * Fixed an issue where map models would use the wrong alpha testing texture in some cases.
