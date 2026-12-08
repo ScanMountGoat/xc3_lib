@@ -778,22 +778,20 @@ impl<'a> arbitrary::Arbitrary<'a> for ParameterXyz {
 #[cfg(feature = "arbitrary")]
 impl<'a> arbitrary::Arbitrary<'a> for ShaderProgram {
     fn arbitrary(u: &mut arbitrary::Unstructured) -> arbitrary::Result<Self> {
-        let output_dependencies: Vec<(String, usize)> = u.arbitrary()?;
-        let output_dependencies_xyz: Vec<(String, usize)> = u.arbitrary()?;
+        let output_exprs: Vec<(String, usize)> = u.arbitrary()?;
+        let output_exprs_xyz: Vec<(String, usize)> = u.arbitrary()?;
         Ok(Self {
-            output_dependencies: output_dependencies
+            output_exprs: output_exprs
                 .into_iter()
                 .map(|(k, v)| (k.into(), v))
                 .collect(),
             outline_width: u.arbitrary()?,
-            normal_intensity: u.arbitrary()?,
             exprs: u.arbitrary()?,
-            output_dependencies_xyz: output_dependencies_xyz
+            output_exprs_xyz: output_exprs_xyz
                 .into_iter()
                 .map(|(k, v)| (k.into(), v))
                 .collect(),
             exprs_xyz: u.arbitrary()?,
-            val_inf_intensity: u.arbitrary()?,
             discard_condition: u.arbitrary()?,
         })
     }

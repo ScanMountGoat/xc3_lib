@@ -151,6 +151,7 @@ fn main() {
         usage: wgpu::TextureUsages::COPY_SRC | wgpu::TextureUsages::RENDER_ATTACHMENT,
         label: None,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     };
     let output = device.create_texture(&texture_desc);
     let output_view = output.create_view(&Default::default());

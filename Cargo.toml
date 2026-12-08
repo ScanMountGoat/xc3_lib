@@ -4,7 +4,7 @@ resolver = "3"
 
 [workspace.dependencies]
 glam = "0.33.2"
-wgpu = "30.0.0"
+wgpu = "31.0.0"
 image_dds = { version = "0.7.1", default-features = false }
 indexmap = "2.1.0"
 rayon = "1.8.1"

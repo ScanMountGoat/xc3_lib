@@ -1234,6 +1234,7 @@ fn create_texture(
             | wgpu::TextureUsages::COPY_SRC
             | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     });
 
     texture.create_view(&Default::default())
@@ -1569,6 +1570,7 @@ pub fn default_toon_grad(device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::Te
             format: wgpu::TextureFormat::Rgba8Unorm,
             usage: wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         },
         wgpu::util::TextureDataOrder::LayerMajor,
         &[255u8; 4 * 4 * 4],
