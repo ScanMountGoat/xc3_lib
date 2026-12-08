@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## unreleased
+## 0.23.0 - 2026-12-08
 ### Added
 * Added rendering and shader database support for model fragment shader alpha testing.
 * Added the `--game` arg to xc3_shader `shader-database` and `glsl-output-dependencies` to handle differences in shader outputs between games.
