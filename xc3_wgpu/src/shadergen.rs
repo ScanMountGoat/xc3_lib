@@ -705,7 +705,7 @@ fn write_func_xyz(
         OperationXyz::SkinVector => write!(wgsl, "{a}{}", arg0?).unwrap(),
         OperationXyz::SkinPoint => write!(wgsl, "{a}{}", arg0?).unwrap(),
         OperationXyz::ValInfIntensity => write!(wgsl,
-            "val_inf_intensity({a}{}, in.val_inf.xyz, {a}{}.x).x",
+            "val_inf_intensity({a}{}, in.val_inf.xyz, {a}{}.x)",
             arg0?, arg1?
         ).unwrap(),
     }
