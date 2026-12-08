@@ -283,7 +283,7 @@ impl ModelGroup {
                 && output5_type
                     .map(|ty| material.pipeline_key.output5_type == ty)
                     .unwrap_or(true)
-                && !material.pipeline_key.is_fur
+                && !material.name.ends_with("_Lgt")
             {
                 mesh.per_mesh.set(render_pass);
 
