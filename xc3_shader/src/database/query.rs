@@ -2073,3 +2073,44 @@ pub fn morph_normal_remap<'a>(graph: &'a Graph, expr: &'a Expr) -> Option<&'a Ex
     )?;
     result.get("vNormal").copied()
 }
+
+static CHECK_DEPTH_XCXDE: LazyLock<Graph> = LazyLock::new(|| {
+    let query = indoc! {"
+        temp_0 = pos_w;
+        temp_1 = pos_x;
+        temp_2 = pos_y;
+        temp_3 = 1.0 / temp_0;
+        temp_4 = temp_1 * temp_3;
+        temp_5 = temp_2 * temp_3;
+        temp_6 = fma(temp_4, 0.5, 0.5);
+        temp_7 = fma(temp_5, -0.5, 0.5);
+        tex_dep_x = texture(texDep, vec2(temp_6, temp_7)).x;
+        tex_dep_y = texture(texDep, vec2(temp_6, temp_7)).y;
+        tex_dep_z = texture(texDep, vec2(temp_6, temp_7)).z;
+        temp_9 = tex_dep_x;
+        temp_10 = tex_dep_y;
+        temp_11 = tex_dep_z;
+        temp_12 = pos_z;
+        temp_17 = temp_9 * 0.12451172;
+        temp_19 = fma(temp_10, 31.875, temp_17);
+        temp_20 = fma(temp_11, 8160.0, temp_19);
+        temp_21 = 0.0 - temp_12;
+        temp_22 = temp_20 + temp_21;
+        temp_24 = abs(temp_22);
+        temp_25 = temp_24 + -0.0;
+        temp_26 = temp_25 * 25.0;
+        temp_27 = floor(temp_26);
+        temp_28 = 0.0 - temp_27;
+        temp_29 = temp_28 + 1.0;
+        temp_30 = clamp(temp_29, 0.0, 1.0);
+        temp_31 = temp_30 <= 0.0;
+    "};
+    Graph::parse_glsl_query(query).unwrap().simplify()
+});
+
+pub fn decode_depth<'a>(graph: &'a Graph, expr: &'a Expr) -> Option<Expr> {
+    query_nodes(expr, graph, &CHECK_DEPTH_XCXDE).map(|_| Expr::Global {
+        name: "check_depth".into(),
+        channel: None,
+    })
+}

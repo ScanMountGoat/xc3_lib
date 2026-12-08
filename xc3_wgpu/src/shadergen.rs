@@ -470,7 +470,8 @@ fn write_value(
                 // The database uses "vBitan" to represent calculated bitangent attributes.
                 "vBitan" => write_attribute(wgsl, "bitangent", channel),
                 "undef" => write!(wgsl, "0").unwrap(),
-                "gl_InstanceID" => write!(wgsl, "0").unwrap(), // TODO: proper instancing support?
+                "check_depth" => write!(wgsl, "false").unwrap(), // TODO: proper depth decoding for all games
+                "gl_InstanceID" => write!(wgsl, "0").unwrap(),   // TODO: proper instancing support?
                 _ => {
                     if let Some(c) = channel {
                         error!("Unsupported attribute {name}.{c}");

@@ -389,6 +389,7 @@ impl crate::expr::Operation for Operation {
         if let Some(new_expr) = latte_texture_cube_coords(graph, expr)
             .or_else(|| fma_normalize(graph, expr))
             .or_else(|| skin_attribute_bitangent(graph, expr))
+            .or_else(|| decode_depth(graph, expr))
         {
             Cow::Owned(new_expr)
         } else {
