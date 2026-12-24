@@ -62,6 +62,9 @@ pub struct Texture {
     /// Indices into [exprs](struct.ProgramOutputs.html#structfield.exprs)
     /// for texture coordinate values used for the texture function call.
     pub texcoords: Vec<usize>,
+    /// Index into [exprs](struct.ProgramOutputs.html#structfield.exprs)
+    /// for the mip level for `textureLod` calls.
+    pub level: Option<usize>,
     /// The single accessed channel accessed or [None] if all channels are accessed.
     pub channel: Option<char>,
 }
@@ -242,13 +245,22 @@ impl std::fmt::Display for Parameter {
 impl std::fmt::Display for Texture {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let args: Vec<_> = self.texcoords.iter().map(|t| format!("var{t}")).collect();
-        write!(
-            f,
-            "Texture({}, {}){}",
-            self.name,
-            args.join(", "),
-            channels(self.channel)
-        )
+        match self.level {
+            Some(level) => write!(
+                f,
+                "TextureLevel({}, {}, var{level}){}",
+                self.name,
+                args.join(", "),
+                channels(self.channel)
+            ),
+            None => write!(
+                f,
+                "Texture({}, {}){}",
+                self.name,
+                args.join(", "),
+                channels(self.channel)
+            ),
+        }
     }
 }
 
@@ -267,19 +279,28 @@ where
     Op: Operation + std::hash::Hash + Eq + Default,
 {
     if let Expr::Func {
-        name,
+        name: fn_name,
         args,
         channel,
     } = e
     {
-        if name.starts_with("texture") {
+        if fn_name.starts_with("texture") {
             if let Some(Expr::Global { name, .. }) = args.first().map(|a| &graph.exprs[*a]) {
                 let texcoords = texcoord_args(args, graph, exprs);
 
+                let level = if fn_name == "textureLod"
+                    && let Some(expr) = args.iter().nth(2).map(|a| &graph.exprs[*a])
+                {
+                    Some(output_expr(expr, graph, exprs))
+                } else {
+                    None
+                };
+
                 Some(crate::expr::Value::Texture(crate::expr::Texture {
                     name: name.clone(),
-                    channel: *channel,
                     texcoords,
+                    level,
+                    channel: *channel,
                 }))
             } else {
                 None

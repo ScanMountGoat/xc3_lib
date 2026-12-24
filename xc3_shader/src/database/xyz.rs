@@ -154,18 +154,21 @@ mod tests {
             OutputExpr::Value(Value::Float(0.0.into())),
             OutputExpr::Value(Value::Texture(Texture {
                 name: "s0".into(),
+                texcoords: vec![0, 0],
+                level: None,
                 channel: Some('z'),
-                texcoords: vec![0, 0],
             })),
             OutputExpr::Value(Value::Texture(Texture {
                 name: "s0".into(),
+                texcoords: vec![0, 0],
+                level: None,
                 channel: Some('y'),
-                texcoords: vec![0, 0],
             })),
             OutputExpr::Value(Value::Texture(Texture {
                 name: "s0".into(),
-                channel: Some('x'),
                 texcoords: vec![0, 0],
+                level: None,
+                channel: Some('x'),
             })),
         ];
         assert_eq!(None, merge_xyz(1, 2, 3, &assignments));
@@ -177,8 +180,9 @@ mod tests {
             OutputExpr::Value(Value::Float(0.0.into())),
             OutputExpr::Value(Value::Texture(Texture {
                 name: "s0".into(),
-                channel: Some('w'),
                 texcoords: vec![0, 0],
+                level: None,
+                channel: Some('w'),
             })),
         ];
         assert_eq!(
@@ -200,8 +204,9 @@ mod tests {
             OutputExpr::Value(Value::Float(0.0.into())),
             OutputExpr::Value(Value::Texture(Texture {
                 name: "s0".into(),
-                channel: Some('x'),
                 texcoords: vec![0, 0],
+                level: None,
+                channel: Some('x'),
             })),
             OutputExpr::Value(Value::Float(1.0.into())),
             OutputExpr::Value(Value::Attribute(Attribute {
@@ -210,8 +215,9 @@ mod tests {
             })),
             OutputExpr::Value(Value::Texture(Texture {
                 name: "s0".into(),
-                channel: Some('y'),
                 texcoords: vec![0, 0],
+                level: None,
+                channel: Some('y'),
             })),
             OutputExpr::Value(Value::Float(2.0.into())),
             OutputExpr::Value(Value::Attribute(Attribute {
@@ -220,8 +226,9 @@ mod tests {
             })),
             OutputExpr::Value(Value::Texture(Texture {
                 name: "s0".into(),
-                channel: Some('z'),
                 texcoords: vec![0, 0],
+                level: None,
+                channel: Some('z'),
             })),
             OutputExpr::Value(Value::Float(3.0.into())),
             OutputExpr::Value(Value::Attribute(Attribute {
